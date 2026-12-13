@@ -1,0 +1,237 @@
+/* Flight Club — the applet look: white world, small dark grey sans-serif text. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+  color: #333;
+  font-family: Arial, Helvetica, sans-serif;
+  overscroll-behavior: none;
+}
+
+.fc-loading {
+  position: fixed;
+  left: 20px;
+  top: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: #c0c0c0;
+}
+
+.fc-root {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.fc-canvas {
+  position: absolute !important;
+  inset: 0;
+  cursor: grab;
+}
+
+.fc-canvas:active {
+  cursor: grabbing;
+}
+
+/* ---------------------------------------------------------------- HUD */
+
+.fc-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #333;
+}
+
+.fc-line {
+  position: absolute;
+  left: 1.5em;
+  right: 8em;
+  line-height: 1;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc-prompt {
+  pointer-events: auto;
+  white-space: pre-wrap;
+}
+
+.fc-link {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  white-space: pre;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.fc-link:hover {
+  color: #000;
+  text-decoration: underline;
+}
+
+.fc-link:focus-visible,
+.fc-btn:focus-visible {
+  outline: 1px dotted #333;
+  outline-offset: 2px;
+}
+
+.fc-instruments {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+.fc-toplinks {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  color: #999;
+}
+
+/* ------------------------------------------------------------ touch keys */
+
+.fc-touch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fc-btn {
+  pointer-events: auto;
+  font: inherit;
+  color: #333;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid #aaa;
+  border-radius: 3px;
+  padding: 0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fc-btn:active,
+.fc-btn.fc-on {
+  background: rgba(255, 200, 0, 0.35);
+  border-color: #ffc800;
+}
+
+.fc-small {
+  min-width: 2.3em;
+  height: 2.3em;
+}
+
+.fc-big {
+  width: 3.8em;
+  height: 3.8em;
+  font-size: 1.15em;
+}
+
+.fc-wide {
+  width: auto;
+  padding: 0 1em;
+}
+
+.fc-gap {
+  width: 0.8em;
+}
+
+.fc-touch-top {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.35em;
+  flex-wrap: wrap;
+}
+
+.fc-touch-left,
+.fc-touch-right {
+  position: absolute;
+  bottom: 28%;
+  display: flex;
+  gap: 0.6em;
+}
+
+.fc-touch-left {
+  left: 1.2em;
+}
+
+.fc-touch-right {
+  right: 1.2em;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* ----------------------------------------------------------------- help */
+
+.fc-help {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.fc-help-card {
+  max-width: 560px;
+  max-height: 100%;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #ccc;
+  padding: 18px 22px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.fc-help-card h1 {
+  font-size: 15px;
+  margin: 0 0 8px;
+  font-weight: bold;
+}
+
+.fc-help-card table {
+  border-collapse: collapse;
+  margin: 10px 0;
+}
+
+.fc-help-card td {
+  padding: 2px 12px 2px 0;
+  vertical-align: top;
+}
+
+.fc-help-card td:first-child {
+  white-space: nowrap;
+  color: #000;
+}
+
+.fc-small-print {
+  color: #777;
+  font-size: 12px;
+}
+
+.fc-help-card a {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-btn {
+    transition: none;
+  }
+}

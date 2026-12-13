@@ -1,6 +1,17 @@
-/** @type {import('next').NextConfig} */
+/**
+ * Static export: the game is 100% client side, so `next build` produces a
+ * plain folder (out/) that GitHub Pages can serve.
+ * On GitHub Pages the site lives under /<repo>/, set PAGES_BASE_PATH for that build.
+ * @type {import('next').NextConfig}
+ */
+const basePath = process.env.PAGES_BASE_PATH || '';
+
 const nextConfig = {
-  // Three.js requires transpilation of certain ESM packages
+  output: 'export',
+  basePath,
+  trailingSlash: true,
+  images: { unoptimized: true },
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   transpilePackages: ['three'],
 };
 

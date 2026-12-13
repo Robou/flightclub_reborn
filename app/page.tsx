@@ -1,8 +1,13 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+
+// WebGL, audio and keyboard: client only.
+const GameApp = dynamic(() => import('@/components/GameApp'), {
+  ssr: false,
+  loading: () => <p className="fc-loading">Flight Club is loading...</p>,
+});
+
 export default function Home() {
-  return (
-    <main style={{ padding: 24 }}>
-      <h1>Flight Club</h1>
-      <p>Scaffold en cours — voir CLAUDE.md pour l&apos;état d&apos;avancement.</p>
-    </main>
-  );
+  return <GameApp />;
 }
