@@ -1,13 +1,15 @@
 'use client';
 
 import { Canvas } from '@react-three/fiber';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Game, type GameKey } from '@/lib/sim/Game';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Game } from '@/lib/sim/Game';
+import type { GameKey, GameVersion, PlayableGame } from '@/lib/sim/playable';
+import { Game301 } from '@/lib/sim301/Game301';
 import { useHud } from '@/stores/hud';
 import { BeepPlayer } from './game/beeps';
 import { GameLoop } from './game/GameLoop';
 import { Hud } from './ui/Hud';
-import { Help, TopLinks, TouchControls } from './ui/Controls';
+import { Help, TopLinks, TouchControls, VersionSwitch } from './ui/Controls';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
@@ -32,6 +34,9 @@ function mapKey(e: KeyboardEvent): GameKey | null {
       return 'down';
     case ' ':
       return 'space';
+    case 'a':
+    case 'A':
+      return 'a';
     case 'y':
     case 'Y':
       return 'y';
@@ -62,10 +67,27 @@ function useUiScale(): number {
   return scale;
 }
 
+/** ?v=3.01 selects the 2002 game; the default is 3.02. */
+function readVersion(): GameVersion {
+  if (typeof window === 'undefined') return '3.02';
+  const v = new URLSearchParams(window.location.search).get('v');
+  return v === '3.01' || v === '301' ? '3.01' : '3.02';
+}
+
+function seenHelp(version: GameVersion): boolean {
+  try {
+    const key = `fc-help-${version}`;
+    const seen = sessionStorage.getItem(key) === '1';
+    sessionStorage.setItem(key, '1');
+    return seen;
+  } catch {
+    return true;
+  }
+}
+
 export default function GameApp() {
-  const gameRef = useRef<Game | null>(null);
-  if (gameRef.current === null) gameRef.current = new Game();
-  const game = gameRef.current;
+  const [version, setVersion] = useState<GameVersion>(readVersion);
+  const game: PlayableGame = useMemo(() => (version === '3.01' ? new Game301() : new Game()), [version]);
 
   const beepsRef = useRef<BeepPlayer | null>(null);
   const help = useHud((s) => s.help);
@@ -79,14 +101,30 @@ export default function GameApp() {
     if (beepsRef.current) beepsRef.current.muted = muted;
   }, []);
 
+  const changeVersion = useCallback((v: GameVersion) => {
+    const url = new URL(window.location.href);
+    if (v === '3.02') url.searchParams.delete('v');
+    else url.searchParams.set('v', v);
+    window.history.replaceState(null, '', url);
+    setVersion(v);
+  }, []);
+
   useEffect(() => {
     setTouch(window.matchMedia('(pointer: coarse)').matches);
     const beeps = new BeepPlayer(BASE_PATH);
+    beeps.muted = useHud.getState().muted;
     beepsRef.current = beeps;
-    game.onBeep = (step) => beeps.play(step);
-    useHud.setState(game.hud());
+    return () => {
+      beepsRef.current = null;
+    };
+  }, []);
 
-    const unlock = () => beeps.unlock();
+  useEffect(() => {
+    // the 2002 applet came with a popup of instructions
+    useHud.setState({ ...game.hud(), help: game.version === '3.01' && !seenHelp('3.01') });
+    game.onBeep = (step) => beepsRef.current?.play(step);
+
+    const unlock = () => beepsRef.current?.unlock();
     const down = (e: KeyboardEvent) => {
       unlock();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -136,8 +174,9 @@ export default function GameApp() {
       </Canvas>
       <Hud game={game} scale={scale} />
       {touch && <TouchControls game={game} scale={scale} />}
+      <VersionSwitch version={version} onChange={changeVersion} />
       <TopLinks onSound={toggleSound} onHelp={toggleHelp} />
-      {help && <Help onClose={toggleHelp} />}
+      {help && <Help version={version} onClose={toggleHelp} />}
     </div>
   );
 }

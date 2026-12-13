@@ -7,7 +7,8 @@
     "build": "next build",
     "build:pages": "PAGES_BASE_PATH=/flightclub_reborn next build",
     "typecheck": "tsc --noEmit",
-    "simcheck": "tsx scripts/simcheck.ts"
+    "simcheck": "tsx scripts/simcheck.ts",
+    "simcheck301": "tsx scripts/simcheck301.ts"
   },
   "dependencies": {
     "@react-three/fiber": "^8.17.0",

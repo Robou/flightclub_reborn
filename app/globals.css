@@ -102,6 +102,19 @@ body {
   color: #999;
 }
 
+.fc-versions {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  font-size: 12px;
+  color: #999;
+}
+
+.fc-versions .fc-current {
+  color: #333;
+  font-weight: bold;
+}
+
 /* ------------------------------------------------------------ touch keys */
 
 .fc-touch {

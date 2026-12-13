@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { HudSnapshot } from '@/lib/sim/Game';
+import type { HudSnapshot } from '@/lib/sim/playable';
 
 /** UI-facing state only; the simulation never re-renders React per frame. */
 export interface UiState extends HudSnapshot {
@@ -8,6 +8,7 @@ export interface UiState extends HudSnapshot {
 }
 
 export const useHud = create<UiState>(() => ({
+  version: '3.02',
   lines: ['Flight Club is loading...', '', ''],
   instruments: false,
   compassX: 0,

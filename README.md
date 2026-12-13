@@ -24,6 +24,15 @@ Paraglider, hang glider and sailplane share one flight model; only the polar cha
 
 Touch screens get on-screen buttons.
 
+### Flight Club 3.01 (2002) — ridge & flatlands
+
+**Play: https://robou.github.io/flightclub_reborn/?v=3.01** (or the link top left)
+
+The earlier game: race the gaggle 100 km north over flatlands, hills and mountains, following
+the road. Hills give ridge lift — fly back and forth in front of them. Hang gliders only, as
+in 2002; two jets buzz the gaggle. Keys: `y` take off, `z` `x` turn, `space` work the lift
+(circle under a cloud, beat along a ridge), `a` normal/fast glide, `1`…`4` views, `p` `q`.
+
 ## Development
 
 ```bash
@@ -39,5 +48,7 @@ Architecture and porting notes: [CLAUDE.md](./CLAUDE.md).
 ## Credits & licence
 
 Flight Club © 2001–2003 Dan Burton; paraglider shapes and networking by Artem Nikulchev;
-resurrected by Wingman4l7. The original source is released under the GNU General Public
-License, and so is this port. Java source: https://github.com/Robou/flightclub2026
+resurrected by Wingman4l7 (v3.02) and Tobias Bieniek (v3.01). The original source is released
+under the GNU General Public License, and so is this port ([LICENSE](./LICENSE), GPL v2).
+Java sources: https://github.com/Robou/flightclub2026 (v3.02) and
+https://github.com/Turbo87/flight-club (v3.01, commit `1c740bb`).

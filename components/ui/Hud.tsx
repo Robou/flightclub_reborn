@@ -1,38 +1,63 @@
 'use client';
 
-import type { Game } from '@/lib/sim/Game';
+import type { PlayableGame } from '@/lib/sim/playable';
 import { useHud } from '@/stores/hud';
+
+/** Text and instrument colours of each applet. */
+const LOOK = {
+  '3.02': { text: '#333333', line: '#666666', fill: '#333333' },
+  // v3.01 wrote in java.awt.Color.lightGray, instruments lightGray / gray
+  '3.01': { text: '#c0c0c0', line: '#c0c0c0', fill: '#808080' },
+} as const;
 
 /**
  * The applet's text lines (bottom left) and instruments (bottom right):
  * DataSlider 'vario' and Compass, redrawn in SVG with the original geometry.
  */
-export function Hud({ game, scale }: { game: Game; scale: number }) {
+export function Hud({ game, scale }: { game: PlayableGame; scale: number }) {
+  const version = useHud((s) => s.version);
   const lines = useHud((s) => s.lines);
   const prompting = useHud((s) => s.prompting);
   const gliderType = useHud((s) => s.gliderType);
   const paused = useHud((s) => s.paused);
   const speedy = useHud((s) => s.speedy);
   const instruments = useHud((s) => s.instruments);
+  const look = LOOK[version];
+  const line = (i: number) => ({ bottom: 15 * (i + 1) * scale - 3 * scale });
+
+  if (version === '3.01') {
+    return (
+      <div className="fc-hud" style={{ fontSize: 10 * scale, color: look.text }}>
+        <div className="fc-line" style={line(0)}>
+          {lines[0]}
+        </div>
+        {instruments && <Instruments scale={scale} look={look} />}
+      </div>
+    );
+  }
 
   let server = lines[1];
   if (paused) server += '   [paused]';
   else if (speedy) server += '   [x10]';
 
   return (
-    <div className="fc-hud" style={{ fontSize: 10 * scale }}>
-      <div className="fc-line" style={{ bottom: 15 * 3 * scale - 3 * scale }}>{lines[2]}</div>
-      <div className="fc-line" style={{ bottom: 15 * 2 * scale - 3 * scale }}>{server}</div>
-      <div className="fc-line fc-prompt" style={{ bottom: 15 * scale - 3 * scale }}>
+    <div className="fc-hud" style={{ fontSize: 10 * scale, color: look.text }}>
+      <div className="fc-line" style={line(2)}>
+        {lines[2]}
+      </div>
+      <div className="fc-line" style={line(1)}>
+        {server}
+      </div>
+      <div className="fc-line fc-prompt" style={line(0)}>
         {prompting ? <Prompt game={game} gliderType={gliderType} /> : lines[0]}
       </div>
-      {instruments && <Instruments scale={scale} />}
+      {instruments && <Instruments scale={scale} look={look} />}
     </div>
   );
 }
 
 /** "Press <y> to take off..." — the wing names and <y> are clickable too. */
-function Prompt({ game, gliderType }: { game: Game; gliderType: number }) {
+function Prompt({ game, gliderType }: { game: PlayableGame; gliderType: number }) {
   return (
     <>
       Press{' '}
@@ -50,7 +75,7 @@ function Prompt({ game, gliderType }: { game: Game; gliderType: number }) {
   );
 }
 
-function Instruments({ scale }: { scale: number }) {
+function Instruments({ scale, look }: { scale: number; look: { line: string; fill: string } }) {
   const compassX = useHud((s) => s.compassX);
   const compassY = useHud((s) => s.compassY);
   const vario = useHud((s) => s.vario);
@@ -71,12 +96,11 @@ function Instruments({ scale }: { scale: number }) {
   const d = Math.hypot(compassX, compassY) || 1;
   const vx = compassX / d;
   const vy = compassY / d;
-  const ox = cx;
   const oy = y0 - dy - r;
   const tf = (x: number, y: number) => {
     const X = x * s;
     const Y = y * -s;
-    return [vy * X - vx * Y + ox, vx * X + vy * Y + oy];
+    return [vy * X - vx * Y + cx, vx * X + vy * Y + oy];
   };
   const head = [tf(0, 5), tf(2, 2), tf(-2, 2)].map((p) => p.join(',')).join(' ');
   const [t0x, t0y] = tf(0, 1);
@@ -84,16 +108,16 @@ function Instruments({ scale }: { scale: number }) {
 
   return (
     <svg className="fc-instruments" width={75 * scale} height={60 * scale} viewBox="0 0 75 60" aria-hidden>
-      <g stroke="#666666" strokeWidth={1} fill="none" shapeRendering="crispEdges">
+      <g stroke={look.line} strokeWidth={1} fill="none" shapeRendering="crispEdges">
         <line x1={sx - 2} y1={y0 - size - dy} x2={sx + 2} y2={y0 - size - dy} />
         <line x1={sx - 2} y1={y0 - dy} x2={sx + 2} y2={y0 - dy} />
         <line x1={sx} y1={y0 - dy} x2={sx} y2={y0 - size - dy} />
         <line x1={t0x} y1={t0y} x2={t1x} y2={t1y} />
       </g>
-      <circle cx={sx + 0.5} cy={y0 - v_ - dy + 0.5} r={1.6} fill="#333333" />
-      <polygon points={head} fill="#333333" />
-      <g fill="#666666" fontSize={10} fontFamily="Arial, Helvetica, sans-serif">
-        <text x={sx - 10} y={y0 + 0}>vario</text>
+      <circle cx={sx + 0.5} cy={y0 - v_ - dy + 0.5} r={1.6} fill={look.fill} />
+      <polygon points={head} fill={look.fill} />
+      <g fill={look.line} fontSize={10} fontFamily="Arial, Helvetica, sans-serif">
+        <text x={sx - 10} y={y0}>vario</text>
         <text x={cx - 3} y={y0 - r * 2 - dy}>N</text>
         <text x={cx - 3} y={y0}>S</text>
       </g>

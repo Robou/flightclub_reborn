@@ -4,15 +4,13 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type { Vec3 } from '@/lib/math/Tools3d';
 import type { RGB } from '@/lib/sim/constants';
-import type { Game } from '@/lib/sim/Game';
-import { emitGroundWires, emitObjects, emitTails } from '@/lib/sim/render';
+import type { PlayableGame, RenderStyle } from '@/lib/sim/playable';
 
-/** CameraMan.lightRay and AMBIENT_LIGHT of the original engine. */
+/** CameraMan.lightRay of both original engines. */
 const LIGHT_RAY = (() => {
   const l = Math.hypot(1, 1, 3);
   return [1 / l, 1 / l, -3 / l];
 })();
-const AMBIENT = 0.5;
 /** A 1 unit object fills the screen height from 1.1 units away (LENS_ANGLE_INVERSE). */
 const LENS_TAN = 0.5 / 1.1;
 
@@ -163,9 +161,13 @@ const tmpB: Vec3 = [0, 0, 0];
 const tmpN: Vec3 = [0, 0, 0];
 
 /**
- * Draws the game the way the 2003 applet did: a white world, flat shaded
- * polygons lit by one fixed light, grey shadows on an invisible ground,
- * thin wires and fog that fades everything to white beyond the focus.
+ * Draws the game the way the applets did: a white world, flat shaded
+ * polygons lit by one fixed light, grey shadows, thin wires and fog that
+ * fades everything to white beyond the focus.
+ *
+ * Layers: ground wires (road, markings) are drawn first without depth, as
+ * the applets' layer 0. Shadows lie on a flat ground (v3.02, drawn first)
+ * or drape over the hills (v3.01, drawn after the terrain, pulled forward).
  */
 export class SceneRenderer {
   private shadows: PolyLayer;
@@ -175,39 +177,42 @@ export class SceneRenderer {
   private groundVersion = -1;
   private fog: THREE.Fog;
 
-  constructor(private scene: THREE.Scene) {
+  constructor(private scene: THREE.Scene, private style: RenderStyle) {
     scene.background = new THREE.Color().setRGB(1, 1, 1);
     this.fog = new THREE.Fog(new THREE.Color().setRGB(1, 1, 1), 1, 100);
     scene.fog = this.fog;
 
-    // ground layer: drawn first, no depth (nothing is ever below the ground)
+    const terrain = style.shadowMode === 'terrain';
     this.shadows = new PolyLayer(
       scene,
-      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false }),
-      0,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        depthTest: terrain,
+        depthWrite: false,
+        polygonOffset: terrain,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -8,
+      }),
+      terrain ? 3 : 0,
       600
     );
     this.ground = new WireLayer(scene, 1, false);
-    this.objects = new PolyLayer(
-      scene,
-      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-      2
-    );
-    this.tails = new WireLayer(scene, 3, true);
+    this.objects = new PolyLayer(scene, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 2);
+    this.tails = new WireLayer(scene, 4, true);
   }
 
-  sync(game: Game, camera: THREE.PerspectiveCamera, width: number, height: number): void {
-    const cam = game.cameraMan;
-    const eye = cam.eye;
-    const focus = cam.focus;
+  sync(game: PlayableGame, camera: THREE.PerspectiveCamera, width: number, height: number): void {
+    const view = game.cameraView();
+    const eye = view.eye;
+    const focus = view.focus;
 
     // camera: eye looking at focus, z up
     camera.up.set(0, 0, 1);
-    let fx = focus[0];
     let fy = focus[1];
-    if (Math.abs(eye[0] - fx) < 1e-6 && Math.abs(eye[1] - fy) < 1e-6) fy += 1e-4; // straight down
+    if (Math.abs(eye[0] - focus[0]) < 1e-6 && Math.abs(eye[1] - fy) < 1e-6) fy += 1e-4; // straight down
     camera.position.set(eye[0], eye[1], eye[2]);
-    camera.lookAt(fx, fy, focus[2]);
+    camera.lookAt(focus[0], fy, focus[2]);
     const tanHalf = LENS_TAN * Math.max(1, height / Math.max(1, width)); // portrait: keep the width
     const fov = (2 * Math.atan(tanHalf) * 180) / Math.PI;
     if (camera.fov !== fov || camera.near !== 0.02) {
@@ -218,14 +223,14 @@ export class SceneRenderer {
     }
 
     // fog starts at the focus and is total depthOfVision beyond it
-    const d = cam.distance;
+    const d = Math.hypot(eye[0] - focus[0], eye[1] - focus[1], eye[2] - focus[2]);
     this.fog.near = d;
-    this.fog.far = d + cam.depthOfVision;
+    this.fog.far = d + view.depthOfVision;
 
     // polygons
     this.objects.begin();
     this.shadows.begin();
-    emitObjects(game, {
+    game.emitObjects({
       polygon: (pts, color, doubleSided) => this.polygon(this.objects, pts, color, doubleSided, eye),
       shadow: (pts, color) => this.polygon(this.shadows, pts, color, false, eye),
     });
@@ -237,11 +242,11 @@ export class SceneRenderer {
     this.ground.setStyle(lw, width, height);
     this.tails.setStyle(lw, width, height);
 
-    const version = game.task.nodeManager.version;
+    const version = game.groundVersion();
     if (version !== this.groundVersion) {
       this.groundVersion = version;
       this.ground.begin();
-      emitGroundWires(game, {
+      game.emitGroundWires({
         wire: (pts, color, closed) => {
           const n = closed ? pts.length : pts.length - 1;
           for (let i = 0; i < n; i++) {
@@ -255,15 +260,16 @@ export class SceneRenderer {
     }
 
     this.tails.begin();
-    emitTails(game, (pts, a, b, color) => {
+    game.emitTails((pts, a, b, color) => {
       this.tails.segment(pts[a * 3], pts[a * 3 + 1], pts[a * 3 + 2], pts[b * 3], pts[b * 3 + 1], pts[b * 3 + 2], color);
     });
     this.tails.end();
   }
 
   /**
-   * Back-face test and lighting exactly as Obj3d.Polygon: the normal comes
-   * from the first two edges; double sided polygons flip it to face the eye.
+   * Back-face test and lighting as the applets did: one normal per polygon
+   * from its first points; single sided polygons facing away are skipped,
+   * double sided ones turn their normal towards the eye.
    */
   private polygon(layer: PolyLayer, pts: Vec3[], color: RGB, doubleSided: boolean, eye: Vec3): void {
     if (pts.length < 3) return;
@@ -277,9 +283,10 @@ export class SceneRenderer {
     tmpN[2] = tmpA[0] * tmpB[1] - tmpA[1] * tmpB[0];
     const len = Math.hypot(tmpN[0], tmpN[1], tmpN[2]);
     if (len === 0 || !Number.isFinite(len)) return;
-    let nx = tmpN[0] / len;
-    let ny = tmpN[1] / len;
-    let nz = tmpN[2] / len;
+    const k = this.style.normalSign / len;
+    let nx = tmpN[0] * k;
+    let ny = tmpN[1] * k;
+    let nz = tmpN[2] * k;
 
     const facing = nx * (p0[0] - eye[0]) + ny * (p0[1] - eye[1]) + nz * (p0[2] - eye[2]);
     if (facing >= 0) {
@@ -288,15 +295,18 @@ export class SceneRenderer {
     }
 
     const dot = LIGHT_RAY[0] * nx + LIGHT_RAY[1] * ny + LIGHT_RAY[2] * nz;
-    const light = AMBIENT + ((-dot + 1) / 2) * (1 - AMBIENT);
+    let f = (-dot + 1) / 2;
+    if (nz < -0.99) f += this.style.underLight; // some under lighting for clouds (1 Mar 2002)
+    const amb = this.style.ambient;
+    const light = Math.min(1, f * (1 - amb) + amb);
     const r = (color[0] * light) / 255;
     const g = (color[1] * light) / 255;
     const b = (color[2] * light) / 255;
 
-    for (let k = 1; k < pts.length - 1; k++) {
+    for (let n = 1; n < pts.length - 1; n++) {
       layer.vertex(p0, r, g, b);
-      layer.vertex(pts[k], r, g, b);
-      layer.vertex(pts[k + 1], r, g, b);
+      layer.vertex(pts[n], r, g, b);
+      layer.vertex(pts[n + 1], r, g, b);
     }
   }
 

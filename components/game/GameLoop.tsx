@@ -3,7 +3,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import type * as THREE from 'three';
-import type { Game } from '@/lib/sim/Game';
+import type { PlayableGame } from '@/lib/sim/playable';
 import { useHud } from '@/stores/hud';
 import { SceneRenderer } from './SceneRenderer';
 
@@ -14,20 +14,20 @@ const HUD_INTERVAL = 0.1; // seconds between HUD refreshes
  * renderer rebuilds its buffers. Also turns mouse/touch drags on the canvas
  * into the original 'joystick' camera rotation, and the wheel into zoom.
  */
-export function GameLoop({ game }: { game: Game }) {
+export function GameLoop({ game }: { game: PlayableGame }) {
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
   const rendererRef = useRef<SceneRenderer | null>(null);
   const hudT = useRef(0);
 
   useEffect(() => {
-    const r = new SceneRenderer(scene);
+    const r = new SceneRenderer(scene, game.style);
     rendererRef.current = r;
     return () => {
       r.dispose();
       rendererRef.current = null;
     };
-  }, [scene]);
+  }, [scene, game]);
 
   useEffect(() => {
     const el = gl.domElement;

@@ -4,27 +4,13 @@ import { CameraMan } from './CameraMan';
 import type { Cloud } from './Cloud';
 import { CAM, SIM_DT, TICK_SCALE } from './constants';
 import { GliderManager } from './GliderManager';
+import type { GameKey, HudSnapshot, PlayableGame, PolySink, RenderStyle, TailFn, WireSink } from './playable';
+import { emitGroundWires, emitObjects, emitTails } from './render';
 import { Task } from './Task';
 import type { Trigger } from './Trigger';
+import type { Vec3 } from '../math/Tools3d';
 
-export type GameKey =
-  | 'left' | 'right' | 'up' | 'down' | 'space'
-  | 'y' | 'p' | 'q' | 'plus' | 'minus'
-  | '1' | '2' | '3' | '4' | '5' | '6' | '7';
-
-export interface HudSnapshot {
-  lines: [string, string, string]; // [prompt, server/camera, glider] — bottom line first
-  instruments: boolean;
-  compassX: number;
-  compassY: number;
-  vario: number;
-  varioMax: number;
-  prompting: boolean;
-  gliderType: number;
-  paused: boolean;
-  speedy: boolean;
-  cameraMode: number;
-}
+export type { GameKey, HudSnapshot } from './playable';
 
 const T_INTERVAL = 0.2; // HUD refresh, model time
 const PROMPT_LINE = 0;
@@ -39,7 +25,10 @@ const DRAG_MIN = 20;
  * Owns the task, the gliders, the clouds and the camera, and turns key
  * presses into game actions. Pure TypeScript — rendering lives elsewhere.
  */
-export class Game {
+export class Game implements PlayableGame {
+  readonly version = '3.02' as const;
+  readonly style: RenderStyle = { ambient: 0.5, underLight: 0, normalSign: 1, shadowMode: 'ground' };
+
   /** Model time (1 unit = 1 s of play, 10 when fast-forwarding). */
   time = 0;
   /** Real time since start, seconds. */
@@ -343,9 +332,33 @@ export class Game {
 
   // -------------------------------------------------------------------- HUD
 
+  // ------------------------------------------------------------- rendering
+
+  cameraView(): { eye: Vec3; focus: Vec3; depthOfVision: number } {
+    const c = this.cameraMan;
+    return { eye: c.eye, focus: c.focus, depthOfVision: c.depthOfVision };
+  }
+
+  emitObjects(sink: PolySink): void {
+    emitObjects(this, sink);
+  }
+
+  groundVersion(): number {
+    return this.task.nodeManager.version;
+  }
+
+  emitGroundWires(sink: WireSink): void {
+    emitGroundWires(this, sink);
+  }
+
+  emitTails(fn: TailFn): void {
+    emitTails(this, fn);
+  }
+
   hud(): HudSnapshot {
     const user = this.gliderManager.gliderUser;
     return {
+      version: this.version,
       lines: [this.text[0], this.text[1], this.text[2]],
       instruments: this.instruments,
       compassX: this.compass.x,

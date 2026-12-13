@@ -3,23 +3,13 @@ import { circleXY } from '../math/Tools3d';
 import { COLOR_DEFAULT, COLOR_NODE, type RGB, SHADOW_COLOR } from './constants';
 import type { Game } from './Game';
 import type { Frame } from './Glider';
+import type { PolySink, TailFn, WireSink } from './playable';
 
-/**
+/*
  * Turns the game state into the primitives the original Obj3d engine drew:
  * flat polygons, ground shadows and wires. Kept free of three.js so the
  * renderer (components/game) only has to light and upload them.
  */
-export interface PolySink {
-  /** A flat polygon (world coords). */
-  polygon(points: Vec3[], color: RGB, doubleSided: boolean): void;
-  /** A shadow on the ground (single sided, facing up). */
-  shadow(points: Vec3[], color: RGB): void;
-}
-
-export interface WireSink {
-  /** A polyline (closed: back to its first point). */
-  wire(points: Vec3[], color: RGB, closed: boolean): void;
-}
 
 const frame: Frame = { i: [0, 0, 0], j: [0, 0, 0], k: [0, 0, 0] };
 
@@ -87,7 +77,7 @@ export function emitGroundWires(game: Game, sink: WireSink): void {
 }
 
 /** Calls fn for every tail wire segment (a, b are world coords). */
-export function emitTails(game: Game, fn: (pts: Float64Array, a: number, b: number, color: RGB) => void): void {
+export function emitTails(game: Game, fn: TailFn): void {
   for (const g of game.gliderManager.all()) {
     const tail = g.tail;
     if (!tail || g.destroyed) continue;
